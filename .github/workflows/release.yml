@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: jellyfin-web
+    runs-on: runs-on=${{ github.run_id }}/runner=2cpu-linux-x64/spot=false
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       CANDIDATE: jellyfin-web:candidate
@@ -36,7 +36,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: echo "pnpm_config_registry=$npm_config_registry" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm build:check
@@ -44,15 +43,11 @@ jobs:
 
       - name: Build image
         run: |
-          # Layers are cached in the runners' S3 (LOCAL_S3_* from the runner environment)
           docker buildx create --name ci --driver docker-container --use \
             --driver-opt network=host \
             --driver-opt image=moby/buildkit:v0.33.0@sha256:6c2fa84a6b61ccd72899dde4239f8d5717f05f9a8ca6f3cad185fb1a95a94de3
-          cache="type=s3,bucket=buildkit,name=jellyfin-web,region=$LOCAL_S3_REGION,endpoint_url=$LOCAL_S3_ENDPOINT,use_path_style=true,access_key_id=$LOCAL_S3_ACCESS_KEY_ID,secret_access_key=$LOCAL_S3_SECRET_ACCESS_KEY"
           # The host network reaches the npm registry set in the runner's environment
           docker buildx build --platform linux/amd64 --pull --network host --load -t "$CANDIDATE" \
-            --cache-from "$cache" --cache-to "$cache,mode=max" \
-            --build-arg NPM_CONFIG_REGISTRY="$npm_config_registry" \
             --build-arg JELLYFIN_VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT_SHA="$GITHUB_SHA" \
             --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \

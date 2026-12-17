@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   checks:
-    runs-on: jellyfin-web
+    runs-on: runs-on=${{ github.run_id }}/runner=2cpu-linux-x64/spot=false
     steps:
       # Keep the runner's internal addresses out of the public logs
       - run: |
@@ -30,8 +30,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # pnpm 11 reads only pnpm_config_registry; the runner sets npm_config_registry
-      - run: echo "pnpm_config_registry=$npm_config_registry" >> "$GITHUB_ENV"
       # The lockfile is re-checked against minimumReleaseAge from pnpm-workspace.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
